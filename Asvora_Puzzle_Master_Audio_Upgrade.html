@@ -1,0 +1,605 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Asvora Puzzle Master</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: Georgia, serif;
+  background: linear-gradient(135deg, #392419, #805333, #392419);
+  color: #fff0d5;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.game {
+  width: 100%;
+  max-width: 440px;
+  background: #5c3a26;
+  border: 5px solid #b98a58;
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 0 12px 30px #1d100b;
+  text-align: center;
+}
+
+h1 {
+  color: #f5d49b;
+  margin: 5px 0;
+  font-size: 27px;
+}
+
+.subtitle {
+  color: #e3bd88;
+  font-size: 12px;
+  letter-spacing: 2px;
+  margin-bottom: 18px;
+}
+
+.score-box {
+  background: #392419;
+  border: 2px solid #b98a58;
+  padding: 12px;
+  border-radius: 10px;
+  margin-bottom: 15px;
+}
+
+.score-box span {
+  display: block;
+  font-size: 12px;
+  color: #e5c49b;
+}
+
+#score {
+  font-size: 30px;
+  font-weight: bold;
+  color: #ffdc94;
+}
+
+#board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  background: #382419;
+  padding: 7px;
+  border: 3px solid #c79a64;
+  border-radius: 10px;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+}
+
+.cell {
+  background: #b18a61;
+  border-radius: 4px;
+  border: 1px solid #d2ac7c;
+  cursor: pointer;
+  min-width: 0;
+  aspect-ratio: 1;
+}
+
+.cell.filled {
+  background: #e5a64f;
+  border: 2px solid #f5cf8c;
+  box-shadow: inset 0 0 5px #80502c;
+}
+
+.cell.preview {
+  background: #f5d49b;
+}
+
+.pieces {
+  display: flex;
+  justify-content: space-around;
+  gap: 8px;
+  margin: 20px 0;
+}
+
+.piece {
+  width: 30%;
+  min-height: 75px;
+  background: #392419;
+  border: 2px solid #a77b4e;
+  border-radius: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+  padding: 8px;
+}
+
+.piece.selected {
+  border: 3px solid #ffdc94;
+  background: #755034;
+}
+
+.piece.used {
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+.mini {
+  display: grid;
+  gap: 3px;
+}
+
+.mini-cell {
+  width: 15px;
+  height: 15px;
+  background: #e5a64f;
+  border-radius: 3px;
+}
+
+button {
+  background: #e0ad69;
+  color: #392419;
+  border: none;
+  padding: 12px 25px;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+button:hover {
+  background: #ffdc94;
+}
+
+#message {
+  min-height: 24px;
+  font-size: 13px;
+  color: #ffdc94;
+  margin-bottom: 8px;
+}
+
+.footer {
+  font-size: 10px;
+  color: #e3bd88;
+  margin-top: 18px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="game">
+
+  <h1>ASVORA</h1>
+  <div class="subtitle">PUZZLE MASTER</div>
+
+  <div class="score-box">
+    <span>YOUR SCORE</span>
+    <div id="score">0</div>
+  </div>
+
+  <div id="board"></div>
+
+  <p>Pilih balok, lalu pilih kotak tempat meletakkannya.</p>
+
+  <div class="pieces" id="pieces"></div>
+
+  <div id="message">Selamat bermain!</div>
+
+  <button onclick="restart()">RESTART GAME</button>
+
+  <div class="footer">
+    THINK SMART, BUILD YOUR STRATEGY.
+  </div>
+
+</div>
+
+<script>
+const SIZE = 8;
+
+let board = [];
+let score = 0;
+let pieces = [];
+let selected = -1;
+let gameOver = false;
+
+const shapes = [
+  [[0,0]],
+  [[0,0],[0,1]],
+  [[0,0],[1,0]],
+  [[0,0],[0,1],[1,0]],
+  [[0,0],[0,1],[0,2]],
+  [[0,0],[1,0],[2,0]],
+  [[0,0],[0,1],[1,0],[1,1]],
+  [[0,0],[0,1],[0,2],[1,1]],
+  [[0,0],[1,0],[1,1],[2,1]],
+  [[0,0],[0,1],[0,2],[0,3]],
+  [[0,0],[1,0],[2,0],[3,0]],
+  [[0,0],[0,1],[1,0],[1,1],[2,0]]
+];
+
+const boardElement = document.getElementById("board");
+const piecesElement = document.getElementById("pieces");
+
+function restart() {
+  board = Array.from(
+    {length: SIZE},
+    () => Array(SIZE).fill(0)
+  );
+
+  score = 0;
+  selected = -1;
+  gameOver = false;
+
+  newPieces();
+  render();
+  document.getElementById("message").textContent =
+    "Pilih balok untuk mulai bermain!";
+}
+
+function newPieces() {
+  pieces = Array.from({length: 3}, () =>
+    shapes[Math.floor(Math.random() * shapes.length)]
+  );
+  selected = -1;
+}
+
+function render() {
+  document.getElementById("score").textContent = score;
+
+  boardElement.innerHTML = "";
+
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const cell = document.createElement("div");
+      cell.className = "cell";
+
+      if (board[r][c]) {
+        cell.classList.add("filled");
+      }
+
+      cell.onclick = () => placePiece(r, c);
+      boardElement.appendChild(cell);
+    }
+  }
+
+  renderPieces();
+}
+
+function renderPieces() {
+  piecesElement.innerHTML = "";
+
+  pieces.forEach((shape, index) => {
+    const box = document.createElement("div");
+    box.className = "piece";
+
+    if (index === selected) {
+      box.classList.add("selected");
+    }
+
+    if (!shape) {
+      box.classList.add("used");
+    } else {
+      const maxR = Math.max(...shape.map(x => x[0])) + 1;
+      const maxC = Math.max(...shape.map(x => x[1])) + 1;
+
+      const mini = document.createElement("div");
+      mini.className = "mini";
+      mini.style.gridTemplateColumns =
+        `repeat(${maxC}, 15px)`;
+
+      for (let r = 0; r < maxR; r++) {
+        for (let c = 0; c < maxC; c++) {
+          const block = document.createElement("div");
+          block.className = "mini-cell";
+
+          if (!shape.some(
+            x => x[0] === r && x[1] === c
+          )) {
+            block.style.visibility = "hidden";
+          }
+
+          mini.appendChild(block);
+        }
+      }
+
+      box.appendChild(mini);
+      box.onclick = () => {
+        if (gameOver) return;
+        selected = index;
+        renderPieces();
+        playSfx("select");
+        document.getElementById("message").textContent =
+          "Sekarang pilih posisi di papan!";
+      };
+    }
+
+    piecesElement.appendChild(box);
+  });
+}
+
+function canPlace(shape, row, col) {
+  return shape.every(([r,c]) => {
+    const nr = row + r;
+    const nc = col + c;
+
+    return nr >= 0 && nr < SIZE &&
+           nc >= 0 && nc < SIZE &&
+           board[nr][nc] === 0;
+  });
+}
+
+function placePiece(row, col) {
+  if (gameOver) return;
+
+  if (selected === -1 || !pieces[selected]) {
+    document.getElementById("message").textContent =
+      "Pilih salah satu balok terlebih dahulu!";
+    playSfx("error");
+    return;
+  }
+
+  const shape = pieces[selected];
+
+  if (!canPlace(shape, row, col)) {
+    document.getElementById("message").textContent =
+      "Posisi tidak valid! Coba tempat lain.";
+    playSfx("error");
+    return;
+  }
+
+  shape.forEach(([r,c]) => {
+    board[row+r][col+c] = 1;
+  });
+  playSfx("place");
+
+  score += shape.length * 5;
+
+  pieces[selected] = null;
+  selected = -1;
+
+  clearLines();
+
+  if (pieces.every(p => p === null)) {
+    newPieces();
+  }
+
+  render();
+
+  if (!hasPossibleMove()) {
+    gameOver = true;
+    document.getElementById("message").textContent =
+      "GAME OVER! Skor akhir: " + score;
+    playSfx("gameover");
+  } else {
+    document.getElementById("message").textContent =
+      "Bagus! Lanjutkan permainan.";
+  }
+}
+
+function clearLines() {
+  let rows = [];
+  let cols = [];
+
+  for (let r = 0; r < SIZE; r++) {
+    if (board[r].every(x => x === 1)) {
+      rows.push(r);
+    }
+  }
+
+  for (let c = 0; c < SIZE; c++) {
+    if (board.every(row => row[c] === 1)) {
+      cols.push(c);
+    }
+  }
+
+  rows.forEach(r => {
+    board[r] = Array(SIZE).fill(0);
+  });
+
+  cols.forEach(c => {
+    for (let r = 0; r < SIZE; r++) {
+      board[r][c] = 0;
+    }
+  });
+
+  score += (rows.length + cols.length) * 10;
+  if (rows.length + cols.length > 0) playSfx("clear");
+}
+
+function hasPossibleMove() {
+  for (const shape of pieces) {
+    if (!shape) continue;
+
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (canPlace(shape, r, c)) {
+          return true;
+        }
+      }
+    }
+  }
+
+  return false;
+}
+
+restart();
+
+// ===== ASVORA AUDIO SYSTEM 2.0 =====
+let audioContext = null;
+let musicEnabled = false;
+let musicTimer = null;
+let musicStep = 0;
+let masterVolume = 0.75;
+
+function getAudioContext() {
+  if (!audioContext) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    audioContext = new AudioCtx();
+  }
+  return audioContext;
+}
+
+async function unlockAudio() {
+  const ctx = getAudioContext();
+  if (!ctx) return null;
+  if (ctx.state === "suspended") {
+    try { await ctx.resume(); } catch (error) {
+      console.warn("Audio tidak dapat diaktifkan:", error);
+      return null;
+    }
+  }
+  return ctx;
+}
+
+async function playWoodSound(kind = "tap") {
+  const ctx = await unlockAudio();
+  if (!ctx) return;
+
+  const sounds = {
+    tap:     [210, 105, 0.13, 0.42],
+    select:  [330, 190, 0.10, 0.24],
+    place:   [165, 72,  0.19, 0.48],
+    error:   [115, 68,  0.22, 0.30],
+    clear:   [440, 220, 0.28, 0.42],
+    gameover:[150, 55,  0.55, 0.35]
+  };
+  const [startFreq, endFreq, duration, volume] = sounds[kind] || sounds.tap;
+  const now = ctx.currentTime;
+
+  // Resonansi utama bernuansa ketukan balok kayu.
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(startFreq, now);
+  osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+  gain.gain.setValueAtTime(volume * masterVolume, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+
+  // Lapisan bunyi "tok" agar lebih terasa seperti kayu.
+  const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.045), ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+  }
+  const noise = ctx.createBufferSource();
+  const filter = ctx.createBiquadFilter();
+  const noiseGain = ctx.createGain();
+  noise.buffer = buffer;
+  filter.type = "lowpass";
+  filter.frequency.value = kind === "clear" ? 1800 : 950;
+  noiseGain.gain.setValueAtTime(0.11 * masterVolume, now);
+  noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+  noise.connect(filter);
+  filter.connect(noiseGain);
+  noiseGain.connect(ctx.destination);
+  noise.start(now);
+}
+
+function playSfx(kind) {
+  playWoodSound(kind);
+}
+
+async function playMusicNote(frequency, duration = 0.65, volume = 0.10, wave = "sine") {
+  const ctx = await unlockAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  const filter = ctx.createBiquadFilter();
+  osc.type = wave;
+  osc.frequency.setValueAtTime(frequency, now);
+  filter.type = "lowpass";
+  filter.frequency.value = 1400;
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(volume * masterVolume, now + 0.035);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + duration + 0.03);
+}
+
+function musicTick() {
+  if (!musicEnabled) return;
+  const melody = [
+    392.00,493.88,587.33,493.88,440.00,523.25,659.25,523.25,
+    392.00,440.00,523.25,587.33,493.88,440.00,392.00,329.63
+  ];
+  const bass = [130.81,164.81,146.83,196.00];
+  playMusicNote(melody[musicStep % melody.length], 0.62, 0.11, "sine");
+  if (musicStep % 4 === 0) {
+    playMusicNote(bass[Math.floor(musicStep / 4) % bass.length], 1.2, 0.085, "triangle");
+  }
+  if (musicStep % 2 === 0) playWoodSound("tap");
+  musicStep++;
+}
+
+async function toggleMusic() {
+  const ctx = await unlockAudio();
+  if (!ctx) return;
+  musicEnabled = !musicEnabled;
+  const button = document.getElementById("asvoraMusicButton");
+  if (musicEnabled) {
+    button.textContent = "🎵 Musik: ON";
+    musicStep = 0;
+    musicTick();
+    musicTimer = setInterval(musicTick, 620);
+  } else {
+    button.textContent = "🔇 Musik: OFF";
+    clearInterval(musicTimer);
+    musicTimer = null;
+  }
+}
+
+// Tombol audio dan pengatur volume berada di dalam panel game.
+const audioPanel = document.createElement("div");
+audioPanel.style.cssText =
+  "display:flex;justify-content:center;gap:10px;margin:12px auto;flex-wrap:wrap;";
+audioPanel.innerHTML = `
+  <button id="asvoraMusicButton" type="button"
+    style="padding:10px 16px;border-radius:8px;background:#70452b;color:white;border:2px solid #c49a6c;">
+    🔇 Musik: OFF
+  </button>
+  <button id="asvoraTestSound" type="button"
+    style="padding:10px 16px;border-radius:8px;background:#9a7048;color:white;border:2px solid #d5b58a;">
+    🪵 Tes Suara Kayu
+  </button>
+`;
+document.querySelector(".game").insertBefore(
+  audioPanel, document.querySelector(".footer")
+);
+
+const volumeRow = document.createElement("div");
+volumeRow.style.cssText =
+  "display:flex;align-items:center;justify-content:center;gap:8px;margin:4px 0 12px;font-size:12px;color:#e3bd88;";
+volumeRow.innerHTML = `
+  <label for="asvoraVolume">🔊 Volume</label>
+  <input id="asvoraVolume" type="range" min="0" max="100" value="75"
+    style="width:115px;accent-color:#e0ad69;">
+`;
+audioPanel.after(volumeRow);
+
+document.getElementById("asvoraMusicButton")
+  .addEventListener("click", toggleMusic);
+document.getElementById("asvoraTestSound")
+  .addEventListener("click", () => playWoodSound("tap"));
+document.getElementById("asvoraVolume")
+  .addEventListener("input", event => {
+    masterVolume = Number(event.target.value) / 100;
+  });
+
+</script>
+
+</body>
+</html>
